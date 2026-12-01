@@ -1,6 +1,6 @@
 cask "waaaapp" do
-  version "2.0.14"
-  sha256 "bee40372f3211368d5d9d3568cc2542799faa91438eb9c08ef4210ccf652ea8f"
+  version "2.0.15"
+  sha256 "93cfff2b143cd6e9359ff0c033a0b868afe60568e4d2be7a993e116c51df3942"
 
   url "https://github.com/waaaapp/waaaapp/releases/download/v#{version}/waaaapp-#{version}-mac-universal.dmg"
   name "waaaapp"
