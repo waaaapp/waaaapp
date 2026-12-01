@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 
-function harness() {
+function harness(saved = new Map()) {
   const created = [], windows = [];
   class Contents extends EventEmitter {
     constructor() {
@@ -33,6 +33,7 @@ function harness() {
     isDestroyed() { return false; }
   }
   const context = vm.createContext({
+    saved,
     __dirname: require('node:path').resolve(__dirname, '..'), process,
     require: name => name === 'electron' ? {
       app: { isPackaged: true, requestSingleInstanceLock: () => false, quit() {}, getVersion: () => 'test' },
@@ -41,7 +42,7 @@ function harness() {
   });
   vm.runInContext(fs.readFileSync(require.resolve('../main.js'), 'utf8'), context);
   const run = code => vm.runInContext(code, context);
-  run("workspace = { accounts: [{id:'one'}, {id:'two'}, {id:'three'}], activeId:'two' }; store = {get: () => false, set() {}}; createWindow();");
+  run("workspace = saved.get('workspace') || { accounts: [{id:'one'}, {id:'two'}, {id:'three'}], activeId:'two' }; store = {get: key => saved.get(key), set: (key, value) => saved.set(key, JSON.parse(JSON.stringify(value)))}; createWindow();");
   windows[0].webContents.emit('did-finish-load');
   return { created, run, windows };
 }
@@ -75,4 +76,15 @@ test('new accounts load without recreating or reloading existing sessions', () =
   run('destroyViews();');
   assert.ok(created.every(view => view.webContents.closed));
   assert.equal(run('views.size'), 0);
+});
+
+ test('first launch saves account IDs without user edits and reuses them after quitting', () => {
+  const saved = new Map();
+  const first = harness(saved);
+  assert.ok(saved.has('workspace'));
+  const partitions = first.created.map(view => view.options.webPreferences.partition);
+  first.run('destroyViews();');
+  const reopened = harness(saved);
+  assert.deepEqual(reopened.created.map(view => view.options.webPreferences.partition), partitions);
+  assert.equal(reopened.run('workspace.activeId'), 'two');
 });
